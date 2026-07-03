@@ -1,4 +1,8 @@
+mod cat;
+mod cd;
 mod echo;
+mod mkdir;
+mod pwd;
 
 use std::ffi::CStr;
 use std::io;
@@ -9,6 +13,10 @@ pub fn run(args: &[String]) {
     let rest = &args[1..];
     match name {
         "echo" => echo::run(rest),
+        "cd" => cd::run(rest),
+        "pwd" => pwd::run(rest),
+        "cat" => cat::run(rest),
+        "mkdir" => mkdir::run(rest),
         "exit" => exit(rest),
         _ => println!("Command '{name}' not found"),
     }
