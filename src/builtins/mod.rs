@@ -2,6 +2,7 @@ mod cat;
 mod cd;
 mod cp;
 mod echo;
+mod ls;
 mod mkdir;
 mod mv;
 mod pwd;
@@ -18,6 +19,7 @@ pub fn run(args: &[String]) {
         "echo" => echo::run(rest),
         "cd" => cd::run(rest),
         "pwd" => pwd::run(rest),
+        "ls" => ls::run(rest),
         "cat" => cat::run(rest),
         "mkdir" => mkdir::run(rest),
         "cp" => cp::run(rest),
