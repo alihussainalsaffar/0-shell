@@ -1,8 +1,11 @@
 mod cat;
 mod cd;
+mod cp;
 mod echo;
 mod mkdir;
+mod mv;
 mod pwd;
+mod rm;
 
 use std::ffi::CStr;
 use std::io;
@@ -17,6 +20,9 @@ pub fn run(args: &[String]) {
         "pwd" => pwd::run(rest),
         "cat" => cat::run(rest),
         "mkdir" => mkdir::run(rest),
+        "cp" => cp::run(rest),
+        "rm" => rm::run(rest),
+        "mv" => mv::run(rest),
         "exit" => exit(rest),
         _ => println!("Command '{name}' not found"),
     }
