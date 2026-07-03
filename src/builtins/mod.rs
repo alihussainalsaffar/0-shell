@@ -26,8 +26,31 @@ pub fn run(args: &[String]) {
         "rm" => rm::run(rest),
         "mv" => mv::run(rest),
         "exit" => exit(rest),
+        "help" => help(),
         _ => println!("Command '{name}' not found"),
     }
+}
+
+/// Bonus: a small built-in manual.
+fn help() {
+    println!(
+        "0-shell — a minimalist Unix shell written in Rust
+
+Built-in commands:
+  echo [-n] [text...]        print text
+  cd [dir]                   change directory (defaults to $HOME, supports ~)
+  pwd                        print the working directory
+  ls [-l] [-a] [-F] [path]   list a directory
+  cat [files...]             print file contents (stdin when no file)
+  cp <src...> <dest>         copy files
+  mv <src...> <dest>         move / rename files and directories
+  rm [-r] <paths...>         remove files (-r for directories)
+  mkdir [-p] <dirs...>       create directories
+  help                       this message
+  exit [code]                leave the shell
+
+Several commands can be chained with ';'. Ctrl+D exits, Ctrl+C is ignored."
+    );
 }
 
 fn exit(args: &[String]) {

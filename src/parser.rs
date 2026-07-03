@@ -1,3 +1,37 @@
+/// Split a line into `;`-separated commands, without breaking quotes.
+pub fn split_commands(line: &str) -> Vec<String> {
+    let mut commands = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+
+    for c in line.chars() {
+        if escaped {
+            current.push(c);
+            escaped = false;
+            continue;
+        }
+        match c {
+            '\\' if quote != Some('\'') => {
+                current.push(c);
+                escaped = true;
+            }
+            '\'' | '"' => {
+                current.push(c);
+                quote = match quote {
+                    Some(open) if open == c => None,
+                    Some(open) => Some(open),
+                    None => Some(c),
+                };
+            }
+            ';' if quote.is_none() => commands.push(std::mem::take(&mut current)),
+            _ => current.push(c),
+        }
+    }
+    commands.push(current);
+    commands
+}
+
 /// Split a command line into words, honouring single quotes, double quotes
 /// and backslash escapes — no globbing, no expansion, just words.
 pub fn tokenize(input: &str) -> Result<Vec<String>, String> {
@@ -100,5 +134,18 @@ mod tests {
     #[test]
     fn unclosed_quote_is_an_error() {
         assert!(tokenize("echo \"oops").is_err());
+    }
+
+    #[test]
+    fn semicolon_splits_commands() {
+        assert_eq!(
+            super::split_commands("mkdir a; cd a ;pwd"),
+            ["mkdir a", " cd a ", "pwd"]
+        );
+    }
+
+    #[test]
+    fn semicolon_inside_quotes_is_kept() {
+        assert_eq!(super::split_commands("echo \"a;b\""), ["echo \"a;b\""]);
     }
 }
