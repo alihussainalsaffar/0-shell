@@ -10,6 +10,11 @@ use input::Line;
 fn main() {
     // Bonus: Ctrl+C must not kill the shell, only the prompt line.
     input::handle_sigint();
+    // A closed stdout (e.g. `0-shell | head`) ends us quietly, like any Unix
+    // tool, instead of panicking on EPIPE in println!.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
 
     loop {
         print!("{}", prompt());
