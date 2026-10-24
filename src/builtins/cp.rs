@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use super::error_message;
@@ -45,6 +46,16 @@ fn copy_one(source: &Path, dest: &Path) {
         dest.to_path_buf()
     };
 
+    // Copying a file onto itself would truncate it to zero bytes.
+    if same_file(source, &target) {
+        eprintln!(
+            "cp: '{}' and '{}' are the same file",
+            source.display(),
+            target.display()
+        );
+        return;
+    }
+
     if let Err(error) = fs::copy(source, &target) {
         eprintln!(
             "cp: cannot copy '{}' to '{}': {}",
@@ -52,5 +63,12 @@ fn copy_one(source: &Path, dest: &Path) {
             target.display(),
             error_message(&error)
         );
+    }
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
     }
 }
