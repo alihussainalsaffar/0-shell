@@ -58,41 +58,58 @@ pub fn run(args: &[String]) {
         paths.push(&current);
     }
 
+    // Like ls: errors first, then every file argument in one listing,
+    // then each directory under its own header.
     let show_headers = paths.len() > 1;
-    let mut first = true;
+    let mut files = Vec::new();
+    let mut dirs = Vec::new();
     for path in paths {
+        let path = Path::new(path);
+        match argument_metadata(path, flags) {
+            Ok(metadata) if metadata.is_dir() => dirs.push(path),
+            Ok(metadata) => files.push(Entry {
+                name: path.display().to_string(),
+                path: path.to_path_buf(),
+                metadata,
+            }),
+            Err(error) => eprintln!(
+                "ls: cannot access '{}': {}",
+                path.display(),
+                error_message(&error)
+            ),
+        }
+    }
+    files.sort_by_key(|entry| sort_key(&entry.name));
+    dirs.sort_by_key(|path| sort_key(&path.display().to_string()));
+
+    let mut first = files.is_empty();
+    if !files.is_empty() {
+        print_entries(files, flags, false);
+    }
+    for dir in dirs {
         if !first {
             println!();
         }
         first = false;
-        list_path(Path::new(path), flags, show_headers);
+        list_dir(dir, flags, show_headers);
     }
 }
 
-fn list_path(path: &Path, flags: Flags, show_header: bool) {
-    let metadata = match path.symlink_metadata() {
-        Ok(metadata) => metadata,
-        Err(error) => {
-            eprintln!(
-                "ls: cannot access '{}': {}",
-                path.display(),
-                error_message(&error)
-            );
-            return;
+/// A symlink to a directory given as an argument is followed, unless -l or
+/// -F ask about the link itself (same rule as GNU ls).
+fn argument_metadata(path: &Path, flags: Flags) -> std::io::Result<Metadata> {
+    let metadata = path.symlink_metadata()?;
+    if metadata.file_type().is_symlink() && !flags.long && !flags.classify {
+        if let Ok(target) = path.metadata() {
+            if target.is_dir() {
+                return Ok(target);
+            }
         }
-    };
-
-    // A file argument is printed directly, without listing a directory.
-    if !metadata.is_dir() {
-        let entry = Entry {
-            name: path.display().to_string(),
-            path: path.to_path_buf(),
-            metadata,
-        };
-        print_entries(vec![entry], flags, false);
-        return;
     }
+    Ok(metadata)
+}
 
+fn list_dir(path: &Path, flags: Flags, show_header: bool) {
     if show_header {
         println!("{}:", path.display());
     }
@@ -142,9 +159,15 @@ fn list_path(path: &Path, flags: Flags, show_header: bool) {
     print_entries(entries, flags, true);
 }
 
-fn sort_key(name: &str) -> (String, String) {
-    let stripped: String = name.trim_start_matches('.').to_lowercase();
-    (stripped, name.to_string())
+/// Same order as ls in an en_US locale: letters and digits first, ignoring
+/// case and punctuation (`.hidden` sorts as `hidden`, `a_b` near `ab`).
+fn sort_key(name: &str) -> (String, String, String) {
+    let letters: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    (letters, name.to_lowercase(), name.to_string())
 }
 
 fn print_entries(entries: Vec<Entry>, flags: Flags, is_directory: bool) {
@@ -159,18 +182,101 @@ fn print_entries(entries: Vec<Entry>, flags: Flags, is_directory: bool) {
             .iter()
             .map(|entry| decorated_name(entry, flags))
             .collect();
-        if !names.is_empty() {
-            println!("{}", names.join("  "));
-        }
+        print_names(&names);
     }
 }
 
+/// Like ls: columns on a terminal, one name per line when piped.
+fn print_names(names: &[String]) {
+    if !stdout_is_tty() {
+        for name in names {
+            println!("{name}");
+        }
+        return;
+    }
+
+    let widths: Vec<usize> = names.iter().map(|name| visible_width(name)).collect();
+    let (rows, column_widths) = column_layout(&widths, terminal_width());
+    for row in 0..rows {
+        let mut line = String::new();
+        for (column, width) in column_widths.iter().enumerate() {
+            let index = column * rows + row;
+            let Some(name) = names.get(index) else {
+                break;
+            };
+            line.push_str(name);
+            if index + rows < names.len() {
+                line.push_str(&" ".repeat(width - widths[index]));
+            }
+        }
+        println!("{line}");
+    }
+}
+
+/// The most columns that fit in `line_width`, filled top to bottom.
+/// Returns the row count and each column's width (separator included).
+fn column_layout(widths: &[usize], line_width: usize) -> (usize, Vec<usize>) {
+    const GAP: usize = 2;
+    let count = widths.len();
+    for columns in (1..=count).rev() {
+        let rows = count.div_ceil(columns);
+        let column_widths: Vec<usize> = widths
+            .chunks(rows)
+            .map(|column| column.iter().max().unwrap_or(&0) + GAP)
+            .collect();
+        let total = column_widths.iter().sum::<usize>() - GAP;
+        // Strictly narrower, as GNU ls keeps the last terminal column free.
+        if total < line_width || columns == 1 {
+            return (rows, column_widths);
+        }
+    }
+    (0, Vec::new())
+}
+
+fn terminal_width() -> usize {
+    let mut size: libc::winsize = unsafe { std::mem::zeroed() };
+    let ok = unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) } == 0;
+    if ok && size.ws_col > 0 {
+        return size.ws_col as usize;
+    }
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|columns| columns.parse().ok())
+        .unwrap_or(80)
+}
+
+/// Printed width of a name, skipping the color escape sequences.
+fn visible_width(text: &str) -> usize {
+    let mut width = 0;
+    let mut in_escape = false;
+    for c in text.chars() {
+        match c {
+            '\x1b' => in_escape = true,
+            'm' if in_escape => in_escape = false,
+            _ if in_escape => {}
+            _ => width += 1,
+        }
+    }
+    width
+}
+
 fn print_long(entries: &[Entry], flags: Flags) {
-    // Right-align the numeric columns like the real ls does.
+    // Right-align the numeric columns like the real ls does. Device nodes
+    // align their major and minor numbers separately: "10,  58".
     let links_width = column_width(entries, |e| e.metadata.nlink().to_string());
     let user_width = column_width(entries, |e| user_name(e.metadata.uid()));
     let group_width = column_width(entries, |e| group_name(e.metadata.gid()));
-    let size_width = column_width(entries, |e| size_field(&e.metadata));
+    let major_width = column_width(entries, |e| {
+        device(&e.metadata).map_or(String::new(), |(major, _)| major.to_string())
+    });
+    let minor_width = column_width(entries, |e| {
+        device(&e.metadata).map_or(String::new(), |(_, minor)| minor.to_string())
+    });
+    let size = |metadata: &Metadata| match device(metadata) {
+        Some((major, minor)) => format!("{major:>major_width$}, {minor:>minor_width$}"),
+        None => metadata.size().to_string(),
+    };
+    let size_width = column_width(entries, |e| size(&e.metadata));
 
     for entry in entries {
         let metadata = &entry.metadata;
@@ -180,13 +286,19 @@ fn print_long(entries: &[Entry], flags: Flags) {
             metadata.nlink(),
             user_name(metadata.uid()),
             group_name(metadata.gid()),
-            size_field(metadata),
+            size(metadata),
             time_field(metadata),
             decorated_name(entry, flags),
         );
         if metadata.file_type().is_symlink() {
             if let Ok(target) = fs::read_link(&entry.path) {
                 line.push_str(&format!(" -> {}", target.display()));
+                // With -F the arrow's target gets its own indicator: `-> docs/`.
+                if flags.classify {
+                    if let Ok(target_metadata) = entry.path.metadata() {
+                        line.push_str(indicator(&target_metadata));
+                    }
+                }
             }
         }
         println!("{line}");
@@ -218,22 +330,34 @@ fn decorated_name(entry: &Entry, flags: Flags) -> String {
     };
 
     if flags.classify {
-        if file_type.is_dir() {
-            name.push('/');
-        } else if file_type.is_symlink() {
+        if file_type.is_symlink() {
             // In long format the `-> target` arrow already marks symlinks.
             if !flags.long {
                 name.push('@');
             }
-        } else if file_type.is_socket() {
-            name.push('=');
-        } else if file_type.is_fifo() {
-            name.push('|');
-        } else if executable {
-            name.push('*');
+        } else {
+            name.push_str(indicator(&entry.metadata));
         }
     }
     name
+}
+
+/// The -F suffix for a file type: `/` dir, `*` executable, `|` fifo, `=` socket.
+fn indicator(metadata: &Metadata) -> &'static str {
+    let file_type = metadata.file_type();
+    if file_type.is_dir() {
+        "/"
+    } else if file_type.is_symlink() {
+        "@"
+    } else if file_type.is_socket() {
+        "="
+    } else if file_type.is_fifo() {
+        "|"
+    } else if file_type.is_file() && metadata.permissions().mode() & 0o111 != 0 {
+        "*"
+    } else {
+        ""
+    }
 }
 
 fn stdout_is_tty() -> bool {
@@ -281,14 +405,14 @@ fn mode_string(metadata: &Metadata) -> String {
     chars
 }
 
-/// File size, or `major, minor` for device nodes.
-fn size_field(metadata: &Metadata) -> String {
+/// `(major, minor)` numbers for device nodes, `None` for other files.
+fn device(metadata: &Metadata) -> Option<(u64, u64)> {
     let file_type = metadata.file_type();
     if file_type.is_char_device() || file_type.is_block_device() {
         let dev = metadata.rdev();
-        format!("{}, {}", dev_major(dev), dev_minor(dev))
+        Some((dev_major(dev), dev_minor(dev)))
     } else {
-        metadata.size().to_string()
+        None
     }
 }
 
@@ -346,5 +470,53 @@ fn group_name(gid: u32) -> String {
         CStr::from_ptr((*group).gr_name)
             .to_string_lossy()
             .into_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{column_layout, sort_key, visible_width};
+
+    #[test]
+    fn sorts_like_ls_ignoring_case_dots_and_punctuation() {
+        let mut names = vec![
+            "Zeta",
+            "README.md",
+            ".hidden",
+            "readme_link",
+            "alpha",
+            "docs",
+        ];
+        names.sort_by_key(|name| sort_key(name));
+        assert_eq!(
+            names,
+            [
+                "alpha",
+                "docs",
+                ".hidden",
+                "readme_link",
+                "README.md",
+                "Zeta"
+            ]
+        );
+    }
+
+    #[test]
+    fn everything_on_one_line_when_it_fits() {
+        // "a  bb  ccc" is 10 characters wide.
+        assert_eq!(column_layout(&[1, 2, 3], 11), (1, vec![3, 4, 5]));
+    }
+
+    #[test]
+    fn wraps_into_columns_filled_top_to_bottom() {
+        // Too wide for one line: two rows, columns sized by their widest name.
+        let (rows, widths) = column_layout(&[1, 2, 3], 10);
+        assert_eq!(rows, 2);
+        assert_eq!(widths, [4, 5]);
+    }
+
+    #[test]
+    fn color_codes_have_no_width() {
+        assert_eq!(visible_width("\x1b[1;34mdocs\x1b[0m/"), 5);
     }
 }
