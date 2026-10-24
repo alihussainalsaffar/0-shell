@@ -1,28 +1,29 @@
 mod builtins;
+mod input;
 mod parser;
 
 use std::env;
 use std::io::{self, Write};
 
+use input::Line;
+
 fn main() {
     // Bonus: Ctrl+C must not kill the shell, only the prompt line.
-    unsafe {
-        libc::signal(libc::SIGINT, libc::SIG_IGN);
-    }
+    input::handle_sigint();
 
-    let stdin = io::stdin();
     loop {
         print!("{}", prompt());
         io::stdout().flush().ok();
 
-        let mut line = String::new();
-        match stdin.read_line(&mut line) {
+        match input::read_line() {
             // Ctrl+D / end of input: leave like a real shell does.
-            Ok(0) => {
+            Ok(Line::Eof) => {
                 println!();
                 break;
             }
-            Ok(_) => run_line(&line),
+            // Ctrl+C: drop the line and show a fresh prompt, like bash.
+            Ok(Line::Interrupted) => println!(),
+            Ok(Line::Text(line)) => run_line(&line),
             Err(error) => {
                 eprintln!("0-shell: {error}");
                 break;
