@@ -15,6 +15,7 @@ use std::io;
 pub fn run(args: &[String]) {
     let name = args[0].as_str();
     let rest = &args[1..];
+    trace(args);
     match name {
         "echo" => echo::run(rest),
         "cd" => cd::run(rest),
@@ -29,6 +30,26 @@ pub fn run(args: &[String]) {
         "help" => help(),
         _ => println!("Command '{name}' not found"),
     }
+}
+
+/// Debug aid, off by default: with ZERO_SHELL_DEBUG=1 (or true) print the
+/// parsed words and the function that handles them, on stderr only.
+fn trace(args: &[String]) {
+    let enabled = std::env::var("ZERO_SHELL_DEBUG")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if !enabled {
+        return;
+    }
+    let handler = match args[0].as_str() {
+        name @ ("echo" | "cd" | "pwd" | "ls" | "cat" | "mkdir" | "cp" | "rm" | "mv") => {
+            format!("src/builtins/{name}.rs::run")
+        }
+        "exit" => "src/builtins/mod.rs::exit".to_string(),
+        "help" => "src/builtins/mod.rs::help".to_string(),
+        _ => "not found (src/builtins/mod.rs::run)".to_string(),
+    };
+    eprintln!("\x1b[2m[debug] tokens={args:?} -> {handler}\x1b[0m");
 }
 
 /// Bonus: a small built-in manual.
