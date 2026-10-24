@@ -66,12 +66,18 @@ pub fn run(args: &[String]) {
     for path in paths {
         let path = Path::new(path);
         match argument_metadata(path, flags) {
-            Ok(metadata) if metadata.is_dir() => dirs.push(path),
-            Ok(metadata) => files.push(Entry {
-                name: path.display().to_string(),
-                path: path.to_path_buf(),
-                metadata,
-            }),
+            Ok(metadata) => {
+                let entry = Entry {
+                    name: path.display().to_string(),
+                    path: path.to_path_buf(),
+                    metadata,
+                };
+                if entry.metadata.is_dir() {
+                    dirs.push(entry);
+                } else {
+                    files.push(entry);
+                }
+            }
             Err(error) => eprintln!(
                 "ls: cannot access '{}': {}",
                 path.display(),
@@ -80,18 +86,23 @@ pub fn run(args: &[String]) {
         }
     }
     files.sort_by_key(|entry| sort_key(&entry.name));
-    dirs.sort_by_key(|path| sort_key(&path.display().to_string()));
+    dirs.sort_by_key(|entry| sort_key(&entry.name));
 
     let mut first = files.is_empty();
     if !files.is_empty() {
-        print_entries(files, flags, false);
+        if flags.long {
+            // GNU sizes the columns over every argument, directories included.
+            print_long(&files, &dirs, flags);
+        } else {
+            print_entries(files, flags, false);
+        }
     }
     for dir in dirs {
         if !first {
             println!();
         }
         first = false;
-        list_dir(dir, flags, show_headers);
+        list_dir(&dir.path, flags, show_headers);
     }
 }
 
@@ -176,7 +187,7 @@ fn print_entries(entries: Vec<Entry>, flags: Flags, is_directory: bool) {
             let blocks: u64 = entries.iter().map(|e| e.metadata.blocks()).sum();
             println!("total {}", blocks / 2); // 512B blocks -> 1K blocks
         }
-        print_long(&entries, flags);
+        print_long(&entries, &[], flags);
     } else {
         let names: Vec<String> = entries
             .iter()
@@ -260,23 +271,26 @@ fn visible_width(text: &str) -> usize {
     width
 }
 
-fn print_long(entries: &[Entry], flags: Flags) {
+/// Long listing of `entries`; the columns are sized over `entries` and
+/// `also_sized` together.
+fn print_long(entries: &[Entry], also_sized: &[Entry], flags: Flags) {
     // Right-align the numeric columns like the real ls does. Device nodes
     // align their major and minor numbers separately: "10,  58".
-    let links_width = column_width(entries, |e| e.metadata.nlink().to_string());
-    let user_width = column_width(entries, |e| user_name(e.metadata.uid()));
-    let group_width = column_width(entries, |e| group_name(e.metadata.gid()));
-    let major_width = column_width(entries, |e| {
+    let sized: Vec<&Entry> = entries.iter().chain(also_sized).collect();
+    let links_width = column_width(&sized, |e| e.metadata.nlink().to_string());
+    let user_width = column_width(&sized, |e| user_name(e.metadata.uid()));
+    let group_width = column_width(&sized, |e| group_name(e.metadata.gid()));
+    let major_width = column_width(&sized, |e| {
         device(&e.metadata).map_or(String::new(), |(major, _)| major.to_string())
     });
-    let minor_width = column_width(entries, |e| {
+    let minor_width = column_width(&sized, |e| {
         device(&e.metadata).map_or(String::new(), |(_, minor)| minor.to_string())
     });
     let size = |metadata: &Metadata| match device(metadata) {
         Some((major, minor)) => format!("{major:>major_width$}, {minor:>minor_width$}"),
         None => metadata.size().to_string(),
     };
-    let size_width = column_width(entries, |e| size(&e.metadata));
+    let size_width = column_width(&sized, |e| size(&e.metadata));
 
     for entry in entries {
         let metadata = &entry.metadata;
@@ -305,7 +319,7 @@ fn print_long(entries: &[Entry], flags: Flags) {
     }
 }
 
-fn column_width(entries: &[Entry], field: impl Fn(&Entry) -> String) -> usize {
+fn column_width(entries: &[&Entry], field: impl Fn(&Entry) -> String) -> usize {
     entries.iter().map(|e| field(e).len()).max().unwrap_or(0)
 }
 
