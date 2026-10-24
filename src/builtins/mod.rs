@@ -70,7 +70,7 @@ Built-in commands:
   help                       this message
   exit [code]                leave the shell
 
-Several commands can be chained with ';'. Ctrl+D exits, Ctrl+C is ignored."
+Several commands can be chained with ';'. Ctrl+D exits, Ctrl+C cancels the line."
     );
 }
 
