@@ -318,7 +318,10 @@ fn time_field(metadata: &Metadata) -> String {
     if mtime > now || now - mtime > SIX_MONTHS {
         format!("{month} {:>2}  {}", tm.tm_mday, 1900 + tm.tm_year)
     } else {
-        format!("{month} {:>2} {:02}:{:02}", tm.tm_mday, tm.tm_hour, tm.tm_min)
+        format!(
+            "{month} {:>2} {:02}:{:02}",
+            tm.tm_mday, tm.tm_hour, tm.tm_min
+        )
     }
 }
 
