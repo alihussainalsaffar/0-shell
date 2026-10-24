@@ -36,12 +36,28 @@ fn move_one(source: &Path, dest: &Path) {
         dest.to_path_buf()
     };
 
-    if fs::rename(source, &target).is_ok() {
+    if source.is_dir() && inside(&target, source) {
+        eprintln!(
+            "mv: cannot move '{}' to a subdirectory of itself, '{}'",
+            source.display(),
+            target.display()
+        );
         return;
     }
 
-    // rename(2) fails across filesystems; fall back to copy + delete.
-    match copy_recursive(source, &target).and_then(|_| remove_recursive(source)) {
+    let error = match fs::rename(source, &target) {
+        Ok(()) => return,
+        Err(error) => error,
+    };
+
+    // rename(2) fails across filesystems; only then fall back to copy +
+    // delete. Any other error (missing source, non-empty target, ...) is real.
+    let result = if error.raw_os_error() == Some(libc::EXDEV) {
+        copy_recursive(source, &target).and_then(|_| remove_recursive(source))
+    } else {
+        Err(error)
+    };
+    match result {
         Ok(()) => {}
         Err(error) => eprintln!(
             "mv: cannot move '{}' to '{}': {}",
@@ -49,6 +65,25 @@ fn move_one(source: &Path, dest: &Path) {
             target.display(),
             error_message(&error)
         ),
+    }
+}
+
+/// True when `target` would end up strictly inside the directory `dir`.
+fn inside(target: &Path, dir: &Path) -> bool {
+    let Ok(dir) = dir.canonicalize() else {
+        return false;
+    };
+    // The target itself may not exist yet: resolve its parent instead.
+    let parent = match target.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    match (parent.canonicalize(), target.file_name()) {
+        (Ok(parent), Some(name)) => {
+            let target = parent.join(name);
+            target != dir && target.starts_with(&dir)
+        }
+        _ => false,
     }
 }
 
