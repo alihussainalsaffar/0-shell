@@ -642,9 +642,40 @@ function Show-GitMenu {
 }
 
 # ------------------------------------------------------------------ explanation video (chapters)
-# Copy of out/chapters.json, used when that file is missing.
+# Copy of 0-shell-video/out/chapters.json (34 min video), used when that file is missing.
 $DefaultChapters = @(
-    , @(0, 'Welcome: what 0-shell is')
+    @(0, 'Welcome: what 0-shell is'),
+    @(124, 'The subject: requirements'),
+    @(238, 'Setup: why WSL'),
+    @(313, 'Setup: the .bat launcher'),
+    @(384, 'Building'),
+    @(411, 'Demo: echo, pwd, unknown command'),
+    @(460, 'Demo: cd'),
+    @(490, 'Demo: ls, ls -a, ls -F'),
+    @(556, 'Demo: ls -laF vs real bash'),
+    @(609, 'Demo: mkdir, cp, cat, mv, rm -r'),
+    @(683, 'Demo: errors and stability'),
+    @(734, 'Demo: Ctrl+C, Ctrl+D, ; chaining'),
+    @(793, 'Project structure'),
+    @(891, 'Code: main.rs (the loop)'),
+    @(956, 'Code: input.rs (Ctrl+C, read(2))'),
+    @(1021, 'Code: parser.rs (quotes, ;)'),
+    @(1087, 'Code: builtins/mod.rs (dispatch, errors)'),
+    @(1158, 'Code: echo, cd, pwd, cat, mkdir'),
+    @(1241, 'Code: cp, mv, rm (and the fixes)'),
+    @(1340, 'Code: ls.rs (flags, files, directories)'),
+    @(1407, 'Code: ls.rs (columns, colors, isatty)'),
+    @(1451, 'Code: ls.rs (-l: permissions, owners, dates, devices)'),
+    @(1544, 'Concepts: shell, REPL, builtins vs fork/exec'),
+    @(1612, 'Concepts: metadata, inode, permissions'),
+    @(1645, 'Concepts: signals, EOF, streams, errno'),
+    @(1704, 'Testing: cargo test, clippy, fmt'),
+    @(1734, 'Testing: the automatic audit script'),
+    @(1784, 'Audit questions: general'),
+    @(1813, 'Audit questions: functional'),
+    @(1910, 'Audit questions: bonus'),
+    @(1957, 'Debug trace'),
+    @(1977, 'Lessons learned and goodbye')
 )
 
 function Get-VideoPath {

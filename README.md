@@ -133,6 +133,15 @@ than building on `/mnt/c`).
 | `X` | Video | Play the full video |
 | `0` / `Q` | Exit | Close the 0-shell windows and exit / just exit |
 
+### Explanation video
+
+A 34-minute walkthrough in Bahraini Arabic (Gemini TTS, voice Fenrir) covers
+the subject, the setup, a live demo of every command against real bash, the
+code file by file, the concepts the auditor may ask about, and every audit
+question. It lives outside the repo (`0-shell-video/out/0shell_bahraini.mp4`,
+path set by `VIDEO_DIR` in `.env`); **V** in the menu opens it at any of its 32
+chapters or at a typed `mm:ss`.
+
 For testing, the menu takes scripted input and never opens windows with
 `-NoBrowser`:
 
