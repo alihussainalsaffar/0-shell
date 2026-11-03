@@ -678,18 +678,19 @@ $DefaultChapters = @(
     @(1977, 'Lessons learned and goodbye')
 )
 
-# Copy of 0-shell-video/auditor/out/chapters.json (8 min auditor session), used when that file is missing.
+# Copy of 0-shell-video/auditor/out/chapters.json (18 min auditor session), used when that file is missing.
 $SessionChapters = @(
     @(0, 'Hello: what is 0-shell?'),
-    @(63, 'The launcher'),
-    @(100, 'Running it next to real bash'),
-    @(145, 'Code: main.rs (the loop)'),
-    @(203, 'Code: input.rs (Ctrl+C)'),
-    @(249, 'Code: parser.rs (quotes, ;)'),
-    @(283, 'Code: dispatch, not found, no spawning'),
-    @(320, 'Code: cd, cp, mv, rm'),
-    @(365, 'Code: ls.rs (the biggest builtin)'),
-    @(422, 'Tests and the automatic audit')
+    @(130, 'The launcher and why WSL'),
+    @(209, 'Running it next to real bash'),
+    @(307, "Question: why don't the commands work outside the shell?"),
+    @(453, 'Code: main.rs (the loop)'),
+    @(538, 'Code: input.rs (Ctrl+C and Ctrl+D)'),
+    @(630, 'Question: why not split_whitespace?'),
+    @(765, 'Code: dispatch and the proof of no spawning'),
+    @(820, 'Code: cd, cp, mv, rm'),
+    @(893, 'Code: ls.rs in depth'),
+    @(1019, 'Tests, the audit, and goodbye')
 )
 
 # The two videos: the explanation (slides) and the auditor session (a real screen recording of this
@@ -821,7 +822,7 @@ while ($true) {
     Write-Host '     G) Git: status, pull, commit + push, open the repo page'
     Write-Host '   VIDEO'
     Write-Host '     V) Bahraini explanation video by chapter    X) Play the full video'
-    Write-Host '     S) Auditor session video by chapter (real screen recording: launcher + VS Code)'
+    Write-Host '     S) Auditor session video by chapter (18 min screen recording: launcher + VS Code)'
     Write-Host '   0) Close the 0-shell windows and exit      Q) Exit'
     Write-Host '  =============================================================' -ForegroundColor Cyan
     $choice = Get-Input 'Choose an option'

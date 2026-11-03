@@ -143,11 +143,13 @@ set by `VIDEO_DIR` in `.env`:
   chapters): the subject, the setup, a live demo of every command against real
   bash, the code file by file, the concepts the auditor may ask about, and
   every audit question.
-- **S**: an 8-minute auditor session (`auditor/out/0shell_auditor_session.mp4`,
-  10 chapters): a dialogue between the student and the auditor over a real
-  screen recording of this launcher, 0-shell next to bash, and VS Code opened
-  from PRESENT on the lines being discussed. It shows what to open and in which
-  order during the audit.
+- **S**: an 18-minute auditor session (`auditor/out/0shell_auditor_session.mp4`,
+  11 chapters, a slow teaching pace): a dialogue between the student and the
+  auditor over a real screen recording of this launcher, 0-shell next to bash,
+  and VS Code opened from PRESENT on the lines being discussed. It shows what to
+  open and in which order during the audit, and answers two common questions
+  with live demos: why the builtins do not exist outside the shell, and why the
+  parser does not use `split_whitespace`.
 
 Both open at a chapter or at a typed `mm:ss`.
 
