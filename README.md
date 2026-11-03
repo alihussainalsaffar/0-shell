@@ -130,17 +130,26 @@ than building on `/mnt/c`).
 | `P` | Present | README, subject, audit, checklist, project structure, `src/main.rs`, and 42 features opened in VS Code at the exact line (found by pattern) |
 | `G` | Git | Status, pull, commit + push (uses `REPO_TOKEN` from `.env` if needed), open the repo page |
 | `V` | Video | Bahraini explanation video: chapters, jump to `mm:ss` (VLC if installed, else an HTML5 player page) |
-| `X` | Video | Play the full video |
+| `X` | Video | Play the full explanation video |
+| `S` | Video | Auditor session video: chapters, jump to `mm:ss` |
 | `0` / `Q` | Exit | Close the 0-shell windows and exit / just exit |
 
-### Explanation video
+### Explanation videos
 
-A 34-minute walkthrough in Bahraini Arabic (Gemini TTS, voice Fenrir) covers
-the subject, the setup, a live demo of every command against real bash, the
-code file by file, the concepts the auditor may ask about, and every audit
-question. It lives outside the repo (`0-shell-video/out/0shell_bahraini.mp4`,
-path set by `VIDEO_DIR` in `.env`); **V** in the menu opens it at any of its 32
-chapters or at a typed `mm:ss`.
+Two videos in Bahraini Arabic (Gemini TTS) live outside the repo, in the folder
+set by `VIDEO_DIR` in `.env`:
+
+- **V**: a 34-minute walkthrough (`out/0shell_bahraini.mp4`, voice Fenrir, 32
+  chapters): the subject, the setup, a live demo of every command against real
+  bash, the code file by file, the concepts the auditor may ask about, and
+  every audit question.
+- **S**: an 8-minute auditor session (`auditor/out/0shell_auditor_session.mp4`,
+  10 chapters): a dialogue between the student and the auditor over a real
+  screen recording of this launcher, 0-shell next to bash, and VS Code opened
+  from PRESENT on the lines being discussed. It shows what to open and in which
+  order during the audit.
+
+Both open at a chapter or at a typed `mm:ss`.
 
 For testing, the menu takes scripted input and never opens windows with
 `-NoBrowser`:

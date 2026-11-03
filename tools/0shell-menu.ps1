@@ -678,40 +678,67 @@ $DefaultChapters = @(
     @(1977, 'Lessons learned and goodbye')
 )
 
-function Get-VideoPath {
-    $video = Join-Path (Get-VideoDir) 'out\0shell_bahraini.mp4'
-    if (Test-Path $video) { return $video }
-    Write-Err "The Bahraini explanation video was not found at $video"
+# Copy of 0-shell-video/auditor/out/chapters.json (8 min auditor session), used when that file is missing.
+$SessionChapters = @(
+    @(0, 'Hello: what is 0-shell?'),
+    @(63, 'The launcher'),
+    @(100, 'Running it next to real bash'),
+    @(145, 'Code: main.rs (the loop)'),
+    @(203, 'Code: input.rs (Ctrl+C)'),
+    @(249, 'Code: parser.rs (quotes, ;)'),
+    @(283, 'Code: dispatch, not found, no spawning'),
+    @(320, 'Code: cd, cp, mv, rm'),
+    @(365, 'Code: ls.rs (the biggest builtin)'),
+    @(422, 'Tests and the automatic audit')
+)
+
+# The two videos: the explanation (slides) and the auditor session (a real screen recording of this
+# launcher and VS Code, as a dialogue between the student and the auditor).
+$Videos = @{
+    'explain' = @{ Title = 'Bahraini explanation video'; File = 'out\0shell_bahraini.mp4'
+                   Json = 'out\chapters.json'; Default = $DefaultChapters }
+    'session' = @{ Title = 'Auditor session video (screen recording)'; File = 'auditor\out\0shell_auditor_session.mp4'
+                   Json = 'auditor\out\chapters.json'; Default = $SessionChapters }
+}
+
+function Get-VideoPath([string]$Video = 'explain') {
+    $info = $Videos[$Video]
+    $path = Join-Path (Get-VideoDir) $info.File
+    if (Test-Path $path) { return $path }
+    Write-Err ("The " + $info.Title + " was not found at $path")
     return $null
 }
 
-function Get-Chapters {
-    $json = Join-Path (Get-VideoDir) 'out\chapters.json'
+function Get-Chapters([string]$Video = 'explain') {
+    $info = $Videos[$Video]
+    $json = Join-Path (Get-VideoDir) $info.Json
     if (Test-Path $json) {
         try {
             $list = [IO.File]::ReadAllText($json, [Text.Encoding]::UTF8) | ConvertFrom-Json
             return @($list | ForEach-Object { , @([int]$_.start, [string]$_.title) })
         } catch { Write-Warn "Could not read $json - using the built-in chapter list." }
     }
-    return $DefaultChapters
+    return $info.Default
 }
 
 function Format-Clock([int]$s) { return ('{0:00}:{1:00}' -f [math]::Floor($s / 60), ($s % 60)) }
 
-function Open-VideoAt([int]$Seconds) {
-    $video = Get-VideoPath
-    if (-not $video) { return }
+function Open-VideoAt([int]$Seconds, [string]$Video = 'explain') {
+    $title = $Videos[$Video].Title
+    # (PowerShell names are case-insensitive: the file path must not be called $video.)
+    $file = Get-VideoPath $Video
+    if (-not $file) { return }
     $vlc = Get-VlcPath
     Write-Info ('Opening the video at ' + (Format-Clock $Seconds))
     if ($vlc) {
-        if (-not $NoBrowser) { Start-Process $vlc -ArgumentList "--start-time=$Seconds `"$video`"" }
+        if (-not $NoBrowser) { Start-Process $vlc -ArgumentList "--start-time=$Seconds `"$file`"" }
         return
     }
     # No VLC: a small HTML player in the browser starts at the chosen second and lists every chapter.
-    $items = ((Get-Chapters) | ForEach-Object { '{t:' + $_[0] + ',l:"' + $_[1].Replace('"', "'") + '"}' }) -join ','
-    $src = ([Uri]$video).AbsoluteUri
+    $items = ((Get-Chapters $Video) | ForEach-Object { '{t:' + $_[0] + ',l:"' + $_[1].Replace('"', "'") + '"}' }) -join ','
+    $src = ([Uri]$file).AbsoluteUri
     $page = @'
-<!doctype html><html><head><meta charset="utf-8"><title>0-shell explanation video</title>
+<!doctype html><html><head><meta charset="utf-8"><title>0-shell: __TITLE__</title>
 <style>body{margin:0;background:#0b1530;color:#e8eef9;font-family:Segoe UI,Arial,sans-serif;display:flex;height:100vh}
 #v{flex:1;min-width:0;background:#000}#side{width:380px;overflow:auto;border-left:1px solid #22336b}
 h1{font-size:17px;margin:14px 16px}button{display:block;width:100%;text-align:left;background:none;border:0;color:#cfd9f1;
@@ -724,7 +751,7 @@ v.addEventListener('loadedmetadata',()=>{v.currentTime=__START__;v.play().catch(
 v.addEventListener('timeupdate',()=>{let cur=null;ch.forEach(c=>{if(v.currentTime>=c.t)cur=c});ch.forEach(c=>c.el.classList.toggle('on',c===cur))});
 </script></body></html>
 '@
-    $page = $page.Replace('__SRC__', $src).Replace('__CH__', $items).Replace('__START__', [string]$Seconds)
+    $page = $page.Replace('__SRC__', $src).Replace('__CH__', $items).Replace('__START__', [string]$Seconds).Replace('__TITLE__', $title)
     New-Item -ItemType Directory -Force $MenuDir | Out-Null
     $html = Join-Path $MenuDir 'video-player.html'
     [IO.File]::WriteAllText($html, $page, (New-Object Text.UTF8Encoding $false))
@@ -732,10 +759,10 @@ v.addEventListener('timeupdate',()=>{let cur=null;ch.forEach(c=>{if(v.currentTim
     if (-not $NoBrowser) { Start-Process $html }
 }
 
-function Show-VideoMenu {
+function Show-VideoMenu([string]$Video = 'explain') {
     while ($true) {
-        $chapters = Get-Chapters
-        Write-Title 'Bahraini explanation video: chapters'
+        $chapters = Get-Chapters $Video
+        Write-Title ($Videos[$Video].Title + ': chapters')
         for ($i = 0; $i -lt $chapters.Count; $i++) {
             Write-Host ('   {0,2}) {1}  {2}' -f ($i + 1), (Format-Clock $chapters[$i][0]), $chapters[$i][1]) -ForegroundColor Gray
         }
@@ -748,16 +775,16 @@ function Show-VideoMenu {
         $n = 0
         if ([int]::TryParse($c, [ref]$n) -and $n -ge 1 -and $n -le $chapters.Count) {
             Write-Info ('Chapter: ' + $chapters[$n - 1][1])
-            Open-VideoAt $chapters[$n - 1][0]
+            Open-VideoAt $chapters[$n - 1][0] $Video
             continue
         }
         switch ($c) {
             'T' {
                 $t = Get-Input 'Time (mm:ss)'
-                if ($t -match '^(\d{1,3}):(\d{2})$') { Open-VideoAt ([int]$Matches[1] * 60 + [int]$Matches[2]) }
+                if ($t -match '^(\d{1,3}):(\d{2})$') { Open-VideoAt ([int]$Matches[1] * 60 + [int]$Matches[2]) $Video }
                 else { Write-Warn 'Use the format mm:ss, for example 12:30.' }
             }
-            'F' { $v = Get-VideoPath; if ($v) { Write-Info "Playing $v"; if (-not $NoBrowser) { Start-Process $v } } }
+            'F' { $v = Get-VideoPath $Video; if ($v) { Write-Info "Playing $v"; if (-not $NoBrowser) { Start-Process $v } } }
             'B' { return }
             default { Write-Warn "Unknown option '$c'." }
         }
@@ -794,6 +821,7 @@ while ($true) {
     Write-Host '     G) Git: status, pull, commit + push, open the repo page'
     Write-Host '   VIDEO'
     Write-Host '     V) Bahraini explanation video by chapter    X) Play the full video'
+    Write-Host '     S) Auditor session video by chapter (real screen recording: launcher + VS Code)'
     Write-Host '   0) Close the 0-shell windows and exit      Q) Exit'
     Write-Host '  =============================================================' -ForegroundColor Cyan
     $choice = Get-Input 'Choose an option'
@@ -819,7 +847,8 @@ while ($true) {
         'Z'  { Switch-Trace }
         'P'  { Show-PresenterMenu }
         'G'  { Show-GitMenu }
-        'V'  { Show-VideoMenu }
+        'V'  { Show-VideoMenu 'explain' }
+        'S'  { Show-VideoMenu 'session' }
         'X'  { $v = Get-VideoPath; if ($v) { Write-Info "Playing $v"; if (-not $NoBrowser) { Start-Process $v } } }
         '0'  { Stop-All; exit 0 }
         'Q'  { exit 0 }
