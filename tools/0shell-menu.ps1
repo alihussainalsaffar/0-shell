@@ -693,13 +693,37 @@ $SessionChapters = @(
     @(1019, 'Tests, the audit, and goodbye')
 )
 
-# The two videos: the explanation (slides) and the auditor session (a real screen recording of this
-# launcher and VS Code, as a dialogue between the student and the auditor).
+# Copy of 0-shell-video/anime/out/chapters.json (20 min anime episode), used when that file is missing.
+$AnimeChapters = @(
+    @(0, 'Opening'),
+    @(13, 'The night everything changed'),
+    @(78, 'What is a shell? The REPL'),
+    @(172, 'Forkzilla, the clone master'),
+    @(253, 'The law of the subject'),
+    @(336, 'The WSL portal'),
+    @(411, 'The heart of the loop: main.rs'),
+    @(477, 'The signal storm (Ctrl+C attack)'),
+    @(523, 'Inside input.rs: EINTR and Ctrl+D'),
+    @(612, 'The split_whitespace blade'),
+    @(685, 'Forging tokenize: parser.rs'),
+    @(757, 'The hall of commands'),
+    @(851, 'The file towers: cd, cp, mv, rm'),
+    @(929, 'The kingdom of ls'),
+    @(1027, 'The trial: the Auditor'),
+    @(1121, "Forkzilla's defeat"),
+    @(1155, 'Goodbye, Shel'),
+    @(1210, 'Credits')
+)
+
+# The three videos: the explanation (slides), the auditor session (a real screen recording of this
+# launcher and VS Code, as a dialogue between the student and the auditor) and the anime episode.
 $Videos = @{
     'explain' = @{ Title = 'Bahraini explanation video'; File = 'out\0shell_bahraini.mp4'
                    Json = 'out\chapters.json'; Default = $DefaultChapters }
     'session' = @{ Title = 'Auditor session video (screen recording)'; File = 'auditor\out\0shell_auditor_session.mp4'
                    Json = 'auditor\out\chapters.json'; Default = $SessionChapters }
+    'anime'   = @{ Title = 'Anime episode (animated story)'; File = 'anime\out\0shell_anime.mp4'
+                   Json = 'anime\out\chapters.json'; Default = $AnimeChapters }
 }
 
 function Get-VideoPath([string]$Video = 'explain') {
@@ -823,6 +847,7 @@ while ($true) {
     Write-Host '   VIDEO'
     Write-Host '     V) Bahraini explanation video by chapter    X) Play the full video'
     Write-Host '     S) Auditor session video by chapter (18 min screen recording: launcher + VS Code)'
+    Write-Host '     N) Anime episode by chapter (20 min animated story: Ali, Shel and Forkzilla)'
     Write-Host '   0) Close the 0-shell windows and exit      Q) Exit'
     Write-Host '  =============================================================' -ForegroundColor Cyan
     $choice = Get-Input 'Choose an option'
@@ -850,6 +875,7 @@ while ($true) {
         'G'  { Show-GitMenu }
         'V'  { Show-VideoMenu 'explain' }
         'S'  { Show-VideoMenu 'session' }
+        'N'  { Show-VideoMenu 'anime' }
         'X'  { $v = Get-VideoPath; if ($v) { Write-Info "Playing $v"; if (-not $NoBrowser) { Start-Process $v } } }
         '0'  { Stop-All; exit 0 }
         'Q'  { exit 0 }

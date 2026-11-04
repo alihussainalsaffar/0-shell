@@ -132,11 +132,12 @@ than building on `/mnt/c`).
 | `V` | Video | Bahraini explanation video: chapters, jump to `mm:ss` (VLC if installed, else an HTML5 player page) |
 | `X` | Video | Play the full explanation video |
 | `S` | Video | Auditor session video: chapters, jump to `mm:ss` |
+| `N` | Video | Anime episode: chapters, jump to `mm:ss` |
 | `0` / `Q` | Exit | Close the 0-shell windows and exit / just exit |
 
 ### Explanation videos
 
-Two videos in Bahraini Arabic (Gemini TTS) live outside the repo, in the folder
+Three videos in Bahraini Arabic (Gemini TTS) live outside the repo, in the folder
 set by `VIDEO_DIR` in `.env`:
 
 - **V**: a 34-minute walkthrough (`out/0shell_bahraini.mp4`, voice Fenrir, 32
@@ -150,8 +151,14 @@ set by `VIDEO_DIR` in `.env`:
   open and in which order during the audit, and answers two common questions
   with live demos: why the builtins do not exist outside the shell, and why the
   parser does not use `split_whitespace`.
+- **N**: a 20-minute anime episode (`anime/out/0shell_anime.mp4`, 16 scenes +
+  opening and credits): Ali, Shel (a hermit crab whose shell is a terminal),
+  Forkzilla (the villain who clones himself with fork/exec) and the Auditor tell
+  the whole project as a story, with animated panels for the REPL, the subject
+  rules, WSL, signals, `tokenize`, the dispatch, the cp/mv/rm traps, `ls -l`,
+  and the real code and terminal output.
 
-Both open at a chapter or at a typed `mm:ss`.
+All of them open at a chapter or at a typed `mm:ss`.
 
 For testing, the menu takes scripted input and never opens windows with
 `-NoBrowser`:
